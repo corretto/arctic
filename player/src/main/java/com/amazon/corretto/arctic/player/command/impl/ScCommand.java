@@ -16,15 +16,18 @@
 
 package com.amazon.corretto.arctic.player.command.impl;
 
-import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.concurrent.ForkJoinPool;
 import java.util.stream.Collectors;
 
 import com.amazon.corretto.arctic.common.command.ArcticCommand;
 import com.amazon.corretto.arctic.common.model.ArcticResultTuple;
+import com.amazon.corretto.arctic.common.model.TestId;
 import com.amazon.corretto.arctic.player.backend.pixel.PixelImageComparator;
 import com.amazon.corretto.arctic.player.gui.ScreenCheckReview;
 import com.amazon.corretto.arctic.player.model.ArcticDiffImages;
+import com.amazon.corretto.arctic.player.model.FailureId;
 import com.amazon.corretto.arctic.player.model.PixelCheckFailure;
 import com.amazon.corretto.arctic.player.results.ArcticScFailureKeeper;
 import jakarta.inject.Inject;
@@ -36,7 +39,7 @@ import org.slf4j.LoggerFactory;
  * ArcticCommand used to review and manipulate ScreenshotChecks. It contains four different modes:
  * - list: Prints all the recorded failures
  * - clear: Removes recorded failures (but not other test execution data.
- * - review: Review the last failure.
+ * - review: Review the next failure, or every failure matching a filter.
  * - all: Review all the failures.
  */
 public final class ScCommand extends ArcticCommand {
@@ -86,7 +89,9 @@ public final class ScCommand extends ArcticCommand {
             case "clear":
                 return clear();
             case "review":
-                return reviewNext();
+                return args.length >= 3
+                        ? reviewMatching(String.join(" ", Arrays.copyOfRange(args, 2, args.length)))
+                        : reviewNext();
             case "all":
                 return reviewAll();
             default:
@@ -216,6 +221,66 @@ public final class ScCommand extends ArcticCommand {
         return sb.toString();
     }
 
+    /**
+     * Reviews only the failures whose identity matches the provided filter, leaving the rest of the queue untouched.
+     * The filter is matched case-insensitively as a substring against each failure's test group/class/case and its
+     * saved image path, so passing a test case name (or any distinguishing fragment) reviews just that test's
+     * failure(s) instead of the whole queue. Non-matching failures are returned to the queue unchanged.
+     * @param match Substring used to select which failures to review.
+     * @return A summary of the reviewed failures, or a message if none matched.
+     */
+    private String reviewMatching(final String match) {
+        // Bound the walk to the number of failures present when we start. Non-matches are re-queued (with a newer
+        // timestamp, so they sort behind the not-yet-visited ones), which guarantees we visit each failure once and
+        // the loop terminates even if every failure is skipped.
+        int remaining = failureManager.getResults().size();
+        final StringBuilder sb = new StringBuilder();
+        boolean matched = false;
+        PixelCheckFailure failure;
+        while (remaining-- > 0 && (failure = failureManager.poll()) != null) {
+            if (!matchesFailure(failure.getFailureId(), match)) {
+                // Not a target: return it to the queue untouched and keep looking.
+                failureManager.acceptResult(ArcticScFailureKeeper.Result.IGNORE, failure.getFailureId());
+                continue;
+            }
+            matched = true;
+            final ArcticDiffImages diffImages = new ArcticDiffImages(failure);
+            try {
+                final String result = review(failure, diffImages, true);
+                log.debug(result);
+                sb.append(result).append(System.lineSeparator());
+            } catch (final AbortReviewException e) {
+                failureManager.acceptResult(ArcticScFailureKeeper.Result.IGNORE, failure.getFailureId());
+                sb.append(e.getMessage()).append(System.lineSeparator());
+                break;
+            } catch (final OutOfMemoryError e) {
+                log.error("Ran out of memory while processing {}; skipping it to preserve the review session",
+                        failure.getFailureId(), e);
+                failureManager.acceptResult(ArcticScFailureKeeper.Result.IGNORE, failure.getFailureId());
+                sb.append("Ran out of memory processing: ").append(failure.getFailureId())
+                        .append(" (skipped)").append(System.lineSeparator());
+            } catch (final Exception e) {
+                log.error("Error when processing {}", failure.getFailureId(), e);
+                failureManager.acceptResult(ArcticScFailureKeeper.Result.IGNORE, failure.getFailureId());
+                sb.append("Error when processing: ").append(failure.getFailureId())
+                        .append(System.lineSeparator()).append(e.getMessage()).append(System.lineSeparator());
+            } finally {
+                diffImages.release();
+            }
+        }
+        if (!matched) {
+            return "No failures match: " + match;
+        }
+        return sb.toString();
+    }
+
+    private static boolean matchesFailure(final FailureId failureId, final String match) {
+        final TestId testId = failureId.getTestId();
+        final String haystack = (testId.getTestGroup() + "/" + testId.getTestClass() + "/" + testId.getTestCase()
+                + " " + failureId.getSavedImagePath()).toLowerCase(Locale.ROOT);
+        return haystack.contains(match.toLowerCase(Locale.ROOT));
+    }
+
     private void preProcess(final ArcticDiffImages diffImages) {
         ForkJoinPool.commonPool().execute(() -> imgComparator.generateDiff(diffImages));
     }
@@ -234,9 +299,15 @@ public final class ScCommand extends ArcticCommand {
     private String list() {
         return failureManager.getResults().stream()
                 .map(ArcticResultTuple::getValue)
-                .map(PixelCheckFailure::getCurrentImageFullPath)
-                .map(Path::toString)
+                .map(ScCommand::describeFailure)
                 .collect(Collectors.joining(System.lineSeparator()));
+    }
+
+    private static String describeFailure(final PixelCheckFailure failure) {
+        final FailureId failureId = failure.getFailureId();
+        final TestId testId = failureId.getTestId();
+        return String.format("%s/%s/%s\t[%s]\t%s", testId.getTestGroup(), testId.getTestClass(),
+                testId.getTestCase(), failureId.getScope(), failure.getCurrentImageFullPath());
     }
 
     @Override
@@ -251,9 +322,11 @@ public final class ScCommand extends ArcticCommand {
                 + String.format("  %s [SUBCOMMAND]", String.join(" ", COMMAND_LINE))
                 + System.lineSeparator() + System.lineSeparator()
                 + "SUBCOMMAND:" + System.lineSeparator()
-                + String.format("  %-20s%s", "list", "Display ScreenCheck failures stored") + System.lineSeparator()
+                + String.format("  %-20s%s", "list",
+                        "List failures: group/class/case [scope] image") + System.lineSeparator()
                 + String.format("  %-20s%s", "clear", "Clear ScreenCheck failures stores") + System.lineSeparator()
-                + String.format("  %-20s%s", "review", "Review the next ScreenCheck failure in the list")
+                + String.format("  %-20s%s", "review [MATCH]",
+                        "Review the next failure, or every failure matching MATCH (substring of the list output)")
                 + System.lineSeparator()
                 + String.format("  %-20s%s", "all", "Review all the ScreenCheck failures");
     }
