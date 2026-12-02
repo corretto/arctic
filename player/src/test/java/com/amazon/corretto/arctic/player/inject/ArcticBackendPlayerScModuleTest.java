@@ -44,6 +44,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 class ArcticBackendPlayerScModuleTest {
+    private static final float DEFAULT_SHADOW_DARKNESS = 0.6f;
+    private static final int DEFAULT_EDGE_GRADIENT = 24;
+    private static final float DEFAULT_EDGE_MAX_EXCUSED = 0.10f;
 
     private static Injector injector(final String checks) {
         return Guice.createInjector(new ArcticBackendPlayerScModule(config(checks)), new AbstractModule() {
@@ -97,7 +100,7 @@ class ArcticBackendPlayerScModuleTest {
     }
 
     @Test
-    void shadowKeysAreOptionalAndDefaultToOff() {
+    void backgroundKeysAreOptionalAndUseTheDocumentedValues() {
         final Configuration config = config("recorded, dimension, strict, confidence");
 
         final Injector injector = Guice.createInjector(new ArcticBackendPlayerScModule(config),
@@ -110,10 +113,24 @@ class ArcticBackendPlayerScModuleTest {
                     }
                 });
 
-        assertEquals(0f, injector.getInstance(Key.get(Float.class,
+        assertFalse(injector.getInstance(Key.get(Boolean.class,
+                named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_ENABLED))));
+        assertEquals(2, injector.getInstance(Key.get(Integer.class,
+                named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_TOLERANCE))));
+        assertEquals(2, injector.getInstance(Key.get(Integer.class,
+                named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_MARGIN))));
+        assertEquals(DEFAULT_SHADOW_DARKNESS, injector.getInstance(Key.get(Float.class,
                 named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_SHADOW_DARKNESS))));
         assertEquals(3, injector.getInstance(Key.get(Integer.class,
                 named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_SHADOW_TOLERANCE))));
+        assertEquals(30, injector.getInstance(Key.get(Integer.class,
+                named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_TOP))));
+        assertEquals(20, injector.getInstance(Key.get(Integer.class,
+                named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_BOTTOM))));
+        assertEquals(20, injector.getInstance(Key.get(Integer.class,
+                named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_LEFT))));
+        assertEquals(20, injector.getInstance(Key.get(Integer.class,
+                named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_RIGHT))));
     }
 
     @Test
@@ -132,7 +149,7 @@ class ArcticBackendPlayerScModuleTest {
                     }
                 });
 
-        assertEquals(0.6f, injector.getInstance(Key.get(Float.class,
+        assertEquals(DEFAULT_SHADOW_DARKNESS, injector.getInstance(Key.get(Float.class,
                 named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_SHADOW_DARKNESS))));
         assertEquals(5, injector.getInstance(Key.get(Integer.class,
                 named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_SHADOW_TOLERANCE))));
@@ -153,12 +170,56 @@ class ArcticBackendPlayerScModuleTest {
                     }
                 });
 
-        assertEquals(0f, injector.getInstance(Key.get(Float.class,
+        assertEquals(1.0f, injector.getInstance(Key.get(Float.class,
                 named(InjectionKeys.BACKEND_SC_PIXEL_EDGE_BLEND_OVERSHOOT))));
     }
 
     @Test
-    void patchAndUnexcusedKeysAreOptionalAndDefaultToOff() {
+    void edgeGradientRadiusAndMaxExcusedAreOptionalAndUseTheDocumentedValues() {
+        final Configuration config = config("recorded, dimension, strict, confidence, edge");
+        config.clearProperty(InjectionKeys.BACKEND_SC_PIXEL_EDGE_GRADIENT);
+        config.clearProperty(InjectionKeys.BACKEND_SC_PIXEL_EDGE_RADIUS);
+        config.clearProperty(InjectionKeys.BACKEND_SC_PIXEL_EDGE_MAX_EXCUSED);
+
+        final Injector injector = Guice.createInjector(new ArcticBackendPlayerScModule(config),
+                new AbstractModule() {
+                    @Override
+                    protected void configure() {
+                        bind(TestRepository.class).toInstance(mock(TestRepository.class));
+                        bind(TestLoadRepository.class).toInstance(mock(TestLoadRepository.class));
+                        bind(TestSaveRepository.class).toInstance(mock(TestSaveRepository.class));
+                    }
+                });
+
+        assertEquals(DEFAULT_EDGE_GRADIENT, injector.getInstance(Key.get(Integer.class,
+                named(InjectionKeys.BACKEND_SC_PIXEL_EDGE_GRADIENT))));
+        assertEquals(1, injector.getInstance(Key.get(Integer.class,
+                named(InjectionKeys.BACKEND_SC_PIXEL_EDGE_RADIUS))));
+        assertEquals(DEFAULT_EDGE_MAX_EXCUSED, injector.getInstance(Key.get(Float.class,
+                named(InjectionKeys.BACKEND_SC_PIXEL_EDGE_MAX_EXCUSED))));
+    }
+
+    @Test
+    void edgeRadiusIsAcceptedWhenPresent() {
+        final Configuration config = config("recorded, dimension, strict, confidence, edge");
+        config.setProperty(InjectionKeys.BACKEND_SC_PIXEL_EDGE_RADIUS, "3");
+
+        final Injector injector = Guice.createInjector(new ArcticBackendPlayerScModule(config),
+                new AbstractModule() {
+                    @Override
+                    protected void configure() {
+                        bind(TestRepository.class).toInstance(mock(TestRepository.class));
+                        bind(TestLoadRepository.class).toInstance(mock(TestLoadRepository.class));
+                        bind(TestSaveRepository.class).toInstance(mock(TestSaveRepository.class));
+                    }
+                });
+
+        assertEquals(3, injector.getInstance(Key.get(Integer.class,
+                named(InjectionKeys.BACKEND_SC_PIXEL_EDGE_RADIUS))));
+    }
+
+    @Test
+    void patchAndUnexcusedKeysAreOptionalAndUseTheDocumentedValues() {
         final Configuration config = config("recorded, dimension, strict, confidence, edge");
 
         final Injector injector = Guice.createInjector(new ArcticBackendPlayerScModule(config),
@@ -171,9 +232,9 @@ class ArcticBackendPlayerScModuleTest {
                     }
                 });
 
-        assertEquals(0, injector.getInstance(Key.get(Integer.class,
+        assertEquals(8, injector.getInstance(Key.get(Integer.class,
                 named(InjectionKeys.BACKEND_SC_PIXEL_EDGE_PATCH_MAX_SHIFT))));
-        assertEquals(0, injector.getInstance(Key.get(Integer.class,
+        assertEquals(30, injector.getInstance(Key.get(Integer.class,
                 named(InjectionKeys.BACKEND_SC_PIXEL_EDGE_MAX_UNEXCUSED))));
     }
 
@@ -266,7 +327,7 @@ class ArcticBackendPlayerScModuleTest {
                 named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_TOP))));
         assertEquals(4, injector.getInstance(Key.get(Integer.class,
                 named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_RIGHT))));
-        assertEquals(0, injector.getInstance(Key.get(Integer.class,
+        assertEquals(20, injector.getInstance(Key.get(Integer.class,
                 named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_LEFT))));
     }
 

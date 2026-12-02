@@ -47,8 +47,8 @@ The two features cover different failures and work together:
 | Corner rounding differs, over the same background | `edge` check. |
 | Corner rounding differs, over a different background | Mask margin. |
 
-Set `background.margin` to at least `edge.radius`. With the defaults (both 2) the two tolerate the same amount of
-movement.
+Set `background.margin` to at least `edge.radius`. With the defaults (margin 2, radius 1) the margin covers at least
+the movement the edge check tolerates.
 
 The mask does not need the `edge` check, and the `edge` check does not need the mask.
 
@@ -96,31 +96,32 @@ workbench color, where nothing else is masked.
 
 ```properties
 arctic.player.backend.sc.pixel.background.enabled = true
-arctic.player.backend.sc.pixel.background.tolerance = 0
+arctic.player.backend.sc.pixel.background.tolerance = 2
 arctic.player.backend.sc.pixel.background.margin = 2
-arctic.player.backend.sc.pixel.background.shadow.darkness = 0
+arctic.player.backend.sc.pixel.background.shadow.darkness = 0.6
 arctic.player.backend.sc.pixel.background.shadow.tolerance = 3
-arctic.player.backend.sc.pixel.background.boundary.top = 0
-arctic.player.backend.sc.pixel.background.boundary.bottom = 0
-arctic.player.backend.sc.pixel.background.boundary.left = 0
-arctic.player.backend.sc.pixel.background.boundary.right = 0
+arctic.player.backend.sc.pixel.background.boundary.top = 30
+arctic.player.backend.sc.pixel.background.boundary.bottom = 20
+arctic.player.backend.sc.pixel.background.boundary.left = 20
+arctic.player.backend.sc.pixel.background.boundary.right = 20
 ```
 
 | Property | Default | Meaning |
 |---|---|---|
 | `arctic.player.backend.sc.pixel.background.enabled` | `false` | Turns the mask on. |
-| `arctic.player.backend.sc.pixel.background.tolerance` | `0` | How much each RGB component of a recorded pixel can deviate from the workbench color to be background. Raise it only if the recorded background is not a flat color, for example because of color compression. |
+| `arctic.player.backend.sc.pixel.background.tolerance` | `2` | How much each RGB component of a recorded pixel can deviate from the workbench color to be background. `0` accepts only the exact color. Raise it if the recorded background is not a flat color, for example because of color compression. |
 | `arctic.player.backend.sc.pixel.background.margin` | `2` | Extra pixels around the background that are also ignored. |
-| `arctic.player.backend.sc.pixel.background.shadow.darkness` | `0` | How much darker than the workbench color a drop shadow can be, as a fraction (0 to 1), to be ignored as well. `0` disables it. |
+| `arctic.player.backend.sc.pixel.background.shadow.darkness` | `0.6` | How much darker than the workbench color a drop shadow can be, as a fraction (0 to 1), to be ignored as well. `0` disables it. |
 | `arctic.player.backend.sc.pixel.background.shadow.tolerance` | `3` | How much each RGB component of a pixel can deviate from the darkened workbench color to be shadow. |
-| `arctic.player.backend.sc.pixel.background.boundary.top` | `0` | Rows ignored along the top border of the image. |
-| `arctic.player.backend.sc.pixel.background.boundary.bottom` | `0` | Rows ignored along the bottom border of the image. |
-| `arctic.player.backend.sc.pixel.background.boundary.left` | `0` | Columns ignored along the left border of the image. |
-| `arctic.player.backend.sc.pixel.background.boundary.right` | `0` | Columns ignored along the right border of the image. |
+| `arctic.player.backend.sc.pixel.background.boundary.top` | `30` | Rows ignored along the top border of the image. `0` ignores nothing. |
+| `arctic.player.backend.sc.pixel.background.boundary.bottom` | `20` | Rows ignored along the bottom border of the image. `0` ignores nothing. |
+| `arctic.player.backend.sc.pixel.background.boundary.left` | `20` | Columns ignored along the left border of the image. `0` ignores nothing. |
+| `arctic.player.backend.sc.pixel.background.boundary.right` | `20` | Columns ignored along the right border of the image. `0` ignores nothing. |
 
-All keys are optional. A `player.properties` written before this feature existed keeps working, with the mask
-disabled. To get the documented keys, add them by hand, or run the player with `--writeConfig`, which overwrites
-`player.properties` with the defaults and discards your edits.
+All keys are optional. The mask itself stays off until `background.enabled` is `true`, so a `player.properties` written
+before this feature existed keeps working, with the mask disabled. The other values in the table are used when a key is
+missing, and apply only when the mask is on. To get the documented keys, add them by hand, or run the player with
+`--writeConfig`, which overwrites `player.properties` with the defaults and discards your edits.
 
 The mask applies to the `strict` check, so the `strict` check must be in `arctic.player.backend.sc.pixel.checks` for
 it to take effect, which is the case in the default configuration.

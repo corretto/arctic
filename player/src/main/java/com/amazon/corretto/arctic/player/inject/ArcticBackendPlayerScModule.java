@@ -73,8 +73,23 @@ public final class ArcticBackendPlayerScModule extends ArcticModule {
             EdgeTolerantPixelCheck.NAME, ArcticBackendPlayerScModule::configureEdge
     );
 
+    // Fallbacks for the optional keys. The features are off unless their "enabled" key (or the edge check in the checks
+    // list) says otherwise, and these are the values used once they are on.
+    private static final boolean DEFAULT_BACKGROUND_ENABLED = false;
+    private static final boolean DEFAULT_ALIGN_VERTICAL_ENABLED = false;
+    private static final int DEFAULT_EDGE_GRADIENT = 24;
+    private static final int DEFAULT_EDGE_RADIUS = 1;
+    private static final float DEFAULT_EDGE_MAX_EXCUSED = 0.10f;
     private static final int DEFAULT_MAX_VERTICAL_SHIFT = 8;
+    private static final int DEFAULT_BACKGROUND_TOLERANCE = 2;
+    private static final int DEFAULT_BACKGROUND_MARGIN = 2;
+    private static final float DEFAULT_SHADOW_DARKNESS = 0.6f;
     private static final int DEFAULT_SHADOW_TOLERANCE = 3;
+    private static final int DEFAULT_BOUNDARY_TOP = 30;
+    private static final int DEFAULT_BOUNDARY_SIDE = 20;
+    private static final float DEFAULT_EDGE_BLEND_OVERSHOOT = 1.0f;
+    private static final int DEFAULT_EDGE_PATCH_MAX_SHIFT = 8;
+    private static final int DEFAULT_EDGE_MAX_UNEXCUSED = 30;
 
     private boolean fuzzyToleranceBound = false;
 
@@ -146,32 +161,35 @@ public final class ArcticBackendPlayerScModule extends ArcticModule {
 
     private void configureEdge() {
         configureFuzzy();
-        bindFromConfig(Integer.class, InjectionKeys.BACKEND_SC_PIXEL_EDGE_GRADIENT,
-                "minimum color change between neighbour pixels to be considered an edge");
-        bindFromConfig(Integer.class, InjectionKeys.BACKEND_SC_PIXEL_EDGE_RADIUS,
-                "how many pixels around a failure to look for edges and matching colors");
-        final float maxExcused = getConfig().getFloat(InjectionKeys.BACKEND_SC_PIXEL_EDGE_MAX_EXCUSED);
+        bind(Integer.class).annotatedWith(named(InjectionKeys.BACKEND_SC_PIXEL_EDGE_GRADIENT))
+                .toInstance(getConfig().getInt(InjectionKeys.BACKEND_SC_PIXEL_EDGE_GRADIENT, DEFAULT_EDGE_GRADIENT));
+        bind(Integer.class).annotatedWith(named(InjectionKeys.BACKEND_SC_PIXEL_EDGE_RADIUS))
+                .toInstance(getConfig().getInt(InjectionKeys.BACKEND_SC_PIXEL_EDGE_RADIUS, DEFAULT_EDGE_RADIUS));
+        final float maxExcused = getConfig().getFloat(InjectionKeys.BACKEND_SC_PIXEL_EDGE_MAX_EXCUSED,
+                DEFAULT_EDGE_MAX_EXCUSED);
         if (maxExcused < 0 || maxExcused > 1.0) {
             fail(InjectionKeys.BACKEND_SC_PIXEL_EDGE_MAX_EXCUSED, Collections.singletonList("0 <= x <= 1"));
         }
         bind(Float.class).annotatedWith(named(InjectionKeys.BACKEND_SC_PIXEL_EDGE_MAX_EXCUSED))
                 .toInstance(maxExcused);
-        // Optional, so configuration files written before this key existed keep working. Without it a blended
-        // color has to be between the two colors it is a blend of.
-        final float overshoot = getConfig().getFloat(InjectionKeys.BACKEND_SC_PIXEL_EDGE_BLEND_OVERSHOOT, 0f);
+        // Optional, so configuration files written before this key existed keep working.
+        final float overshoot = getConfig().getFloat(InjectionKeys.BACKEND_SC_PIXEL_EDGE_BLEND_OVERSHOOT,
+                DEFAULT_EDGE_BLEND_OVERSHOOT);
         if (overshoot < 0) {
             fail(InjectionKeys.BACKEND_SC_PIXEL_EDGE_BLEND_OVERSHOOT, "a number >= 0");
         }
         bind(Float.class).annotatedWith(named(InjectionKeys.BACKEND_SC_PIXEL_EDGE_BLEND_OVERSHOOT))
                 .toInstance(overshoot);
-        // Also optional. Without them, no group of pixels is moved and no failing pixel is accepted.
-        final int patchMaxShift = getConfig().getInt(InjectionKeys.BACKEND_SC_PIXEL_EDGE_PATCH_MAX_SHIFT, 0);
+        // Also optional.
+        final int patchMaxShift = getConfig().getInt(InjectionKeys.BACKEND_SC_PIXEL_EDGE_PATCH_MAX_SHIFT,
+                DEFAULT_EDGE_PATCH_MAX_SHIFT);
         if (patchMaxShift < 0) {
             fail(InjectionKeys.BACKEND_SC_PIXEL_EDGE_PATCH_MAX_SHIFT, "a number of pixels >= 0");
         }
         bind(Integer.class).annotatedWith(named(InjectionKeys.BACKEND_SC_PIXEL_EDGE_PATCH_MAX_SHIFT))
                 .toInstance(patchMaxShift);
-        final int maxUnexcused = getConfig().getInt(InjectionKeys.BACKEND_SC_PIXEL_EDGE_MAX_UNEXCUSED, 0);
+        final int maxUnexcused = getConfig().getInt(InjectionKeys.BACKEND_SC_PIXEL_EDGE_MAX_UNEXCUSED,
+                DEFAULT_EDGE_MAX_UNEXCUSED);
         if (maxUnexcused < 0) {
             fail(InjectionKeys.BACKEND_SC_PIXEL_EDGE_MAX_UNEXCUSED, "a number of pixels >= 0");
         }
@@ -211,16 +229,18 @@ public final class ArcticBackendPlayerScModule extends ArcticModule {
      * them the background is not ignored.
      */
     private void configureBackground() {
-        final int tolerance = getConfig().getInt(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_TOLERANCE, 0);
+        final int tolerance = getConfig().getInt(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_TOLERANCE,
+                DEFAULT_BACKGROUND_TOLERANCE);
         if (tolerance < 0 || tolerance > FuzzyPixelCheck.MAX_TOLERANCE_VALUE) {
             fail(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_TOLERANCE, "a number between 0 and 255");
         }
-        final int margin = getConfig().getInt(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_MARGIN, 2);
+        final int margin = getConfig().getInt(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_MARGIN,
+                DEFAULT_BACKGROUND_MARGIN);
         if (margin < 0) {
             fail(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_MARGIN, "a number of pixels >= 0");
         }
         final float shadowDarkness = getConfig().getFloat(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_SHADOW_DARKNESS,
-                0f);
+                DEFAULT_SHADOW_DARKNESS);
         if (shadowDarkness < 0 || shadowDarkness > 1) {
             fail(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_SHADOW_DARKNESS, Collections.singletonList("0 <= x <= 1"));
         }
@@ -230,7 +250,8 @@ public final class ArcticBackendPlayerScModule extends ArcticModule {
             fail(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_SHADOW_TOLERANCE, "a number between 0 and 255");
         }
         bind(Boolean.class).annotatedWith(named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_ENABLED))
-                .toInstance(getConfig().getBoolean(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_ENABLED, false));
+                .toInstance(getConfig().getBoolean(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_ENABLED,
+                        DEFAULT_BACKGROUND_ENABLED));
         bind(Float.class).annotatedWith(named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_SHADOW_DARKNESS))
                 .toInstance(shadowDarkness);
         bind(Integer.class).annotatedWith(named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_SHADOW_TOLERANCE))
@@ -239,10 +260,10 @@ public final class ArcticBackendPlayerScModule extends ArcticModule {
                 .toInstance(tolerance);
         bind(Integer.class).annotatedWith(named(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_MARGIN))
                 .toInstance(margin);
-        configureBoundary(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_TOP);
-        configureBoundary(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_BOTTOM);
-        configureBoundary(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_LEFT);
-        configureBoundary(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_RIGHT);
+        configureBoundary(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_TOP, DEFAULT_BOUNDARY_TOP);
+        configureBoundary(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_BOTTOM, DEFAULT_BOUNDARY_SIDE);
+        configureBoundary(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_LEFT, DEFAULT_BOUNDARY_SIDE);
+        configureBoundary(InjectionKeys.BACKEND_SC_PIXEL_BACKGROUND_BOUNDARY_RIGHT, DEFAULT_BOUNDARY_SIDE);
     }
 
     /**
@@ -256,13 +277,14 @@ public final class ArcticBackendPlayerScModule extends ArcticModule {
             fail(InjectionKeys.BACKEND_SC_PIXEL_ALIGN_VERTICAL_MAX_SHIFT, "a number of pixels >= 0");
         }
         bind(Boolean.class).annotatedWith(named(InjectionKeys.BACKEND_SC_PIXEL_ALIGN_VERTICAL_ENABLED))
-                .toInstance(getConfig().getBoolean(InjectionKeys.BACKEND_SC_PIXEL_ALIGN_VERTICAL_ENABLED, false));
+                .toInstance(getConfig().getBoolean(InjectionKeys.BACKEND_SC_PIXEL_ALIGN_VERTICAL_ENABLED,
+                        DEFAULT_ALIGN_VERTICAL_ENABLED));
         bind(Integer.class).annotatedWith(named(InjectionKeys.BACKEND_SC_PIXEL_ALIGN_VERTICAL_MAX_SHIFT))
                 .toInstance(maxShift);
     }
 
-    private void configureBoundary(final String key) {
-        final int width = getConfig().getInt(key, 0);
+    private void configureBoundary(final String key, final int defaultWidth) {
+        final int width = getConfig().getInt(key, defaultWidth);
         if (width < 0) {
             fail(key, "a number of pixels >= 0");
         }

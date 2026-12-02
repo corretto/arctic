@@ -130,16 +130,18 @@ arctic.player.backend.sc.pixel.checks = hash, recorded, dimension, strict, confi
 | Property | Default | Meaning |
 |---|---|---|
 | `arctic.player.backend.sc.pixel.edge.gradient` | `24` | Minimum difference in any RGB component between neighbouring pixels to count as an edge. |
-| `arctic.player.backend.sc.pixel.edge.radius` | `2` | How many pixels around a failure to look for edges and matching colors. This is how far text or borders may move. |
+| `arctic.player.backend.sc.pixel.edge.radius` | `1` | How many pixels around a failure to look for edges and matching colors. This is how far text or borders may move. |
 | `arctic.player.backend.sc.pixel.edge.maxExcused` | `0.10` | Maximum ratio (0 to 1) of the image that may be tolerated. Above it, the check fails. |
-| `arctic.player.backend.sc.pixel.edge.blend.overshoot` | `0` | How far past either of two blended colors a color may be, as a fraction of the distance between them. Optional. Must not be negative. |
-| `arctic.player.backend.sc.pixel.edge.patch.maxShift` | `0` | How many pixels, in each direction, a region of failures can be moved to find its content in the recorded image. `0` disables the search. Optional. Must not be negative. |
-| `arctic.player.backend.sc.pixel.edge.maxUnexcused` | `0` | How many failing pixels can be left over. Optional. Must not be negative. |
+| `arctic.player.backend.sc.pixel.edge.blend.overshoot` | `1.0` | How far past either of two blended colors a color may be, as a fraction of the distance between them. `0` only accepts colors between the two. Optional. Must not be negative. |
+| `arctic.player.backend.sc.pixel.edge.patch.maxShift` | `8` | How many pixels, in each direction, a region of failures can be moved to find its content in the recorded image. `0` disables the search. Optional. Must not be negative. |
+| `arctic.player.backend.sc.pixel.edge.maxUnexcused` | `30` | How many failing pixels can be left over. `0` leaves none. Optional. Must not be negative. |
 | `arctic.player.backend.sc.pixel.fuzzy.tolerance` | `8` | Shared with the `fuzzy` check. Defines when two colors are the same. |
 
-`edge.gradient`, `edge.radius` and `edge.maxExcused` must be present in the configuration when `edge` is enabled.
-`edge.blend.overshoot`, `edge.patch.maxShift` and `edge.maxUnexcused` are optional, so a `player.properties` written
-before they existed keeps working and behaves as `0`, which is also the value in the default `player.properties`.
+All of the edge keys are optional. When one is missing, the value in the table is used, which is also the value in the
+default `player.properties`. The check itself is still off until `edge` is added to
+`arctic.player.backend.sc.pixel.checks`.
+
+`edge.radius` is a whole number of pixels. `1` looks at a 3x3 area around a failing pixel, `2` at a 5x5 area.
 
 ### Tuning
 
